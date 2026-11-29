@@ -80,12 +80,20 @@ try {
 } catch (Throwable $e) {
     $stored = 0;
 }
-$schemaOk = $stored === SCHEMA_VERSION;
+$schemaOk  = $stored === SCHEMA_VERSION;
+$schemaNew = $stored > SCHEMA_VERSION;
 $add('Database', 'Connection',
     (string) $cfg['host'] . ':' . (int) $cfg['port'] . ' · ' . (string) $cfg['dbname'], 'ok',
     'pdo_mysql · utf8mb4');
-$add('Database', 'Schema version', $stored . ' of ' . SCHEMA_VERSION, $schemaOk ? 'ok' : 'fail',
-    $schemaOk ? 'up to date' : 'migrate() runs on the next request — expect one slower page load');
+// A newer number means a dump from a later release was restored; db() never
+// stamps it back, so say what to do instead of calling it a failed upgrade.
+$add('Database', 'Schema version', $stored . ' of ' . SCHEMA_VERSION,
+    $schemaOk ? 'ok' : ($schemaNew ? 'warn' : 'fail'),
+    $schemaOk
+        ? 'up to date'
+        : ($schemaNew
+            ? 'newer than this build — the database was written by a later release; upgrade the code, or restore a dump this build wrote'
+            : 'migrate() runs on the next request — expect one slower page load'));
 
 $tables = 0;
 $totalRows = 0;

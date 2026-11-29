@@ -714,7 +714,7 @@ php tools/backup.php
 dump      backups/secops-crm-20261127-123535.sql.gz
 size      32.1 KB (gzip)
 sha256    efffdb199c296925fd536054e1e2fdf1f7e160973f0b39adec2157d338f9d2ae
-tables    17 · 386 rows
+tables    18 · 492 rows
 audit     head #133 of 133 entries · 9a7c01dc9ed0…
 manifest  backups/secops-crm-20261127-123535.json
 anchor    manifest sha256 recorded in logs/audit-anchors.log
@@ -833,7 +833,33 @@ SELECT COUNT(*) FROM security_crm_restore_check.issues;   -- 12 in the manifest 
 SELECT COUNT(*) FROM security_crm_restore_check.audit_log; -- 133
 ```
 
-**5. Drop the scratch database.**
+**5. Check the document links.** `record_sop_links` has foreign keys to `sops`, `sop_revisions`
+and the three registers. The dump restores them as they were — it is imported with
+`FOREIGN_KEY_CHECKS=0`, so the link table can even be created before the documents it points at —
+and two counts say whether the set is whole:
+
+```sql
+-- 0: every citation points at a document that is in the restored copy
+SELECT COUNT(*) FROM security_crm_restore_check.record_sop_links l
+  LEFT JOIN security_crm_restore_check.sops s ON s.id = l.sop_id WHERE s.id IS NULL;
+-- the number in row_counts.record_sop_links in the manifest (3 for this sample)
+SELECT COUNT(*) FROM security_crm_restore_check.record_sop_links;
+```
+
+A restore **over a live database** is the one case the foreign keys cannot police: mysqldump turns
+them off for the import, so `ON DELETE RESTRICT` never fires and a link can outlive the document
+it cited. Nothing has to be cleared by hand — `db()` probes for exactly that on every boot and
+deletes a link whose document or record is gone, unpinning a revision that is gone (the version
+text copied on the row stays, because it still says what the record was judged against). So the
+first page load after the restore repairs the copy, and a dropped row's id cannot later be reused
+by a new document without the record suddenly citing it.
+
+A dump from a **newer** release is not stamped back either: `db()` migrates forward only, so
+`schema_meta` keeps the newer number and System Self-Check shows
+`Schema version 20261231 of 20261129 … newer than this build` until the code is upgraded. That
+warning is not a fault to clear — upgrade the code, or restore a dump this build wrote.
+
+**6. Drop the scratch database.**
 
 ```sql
 DROP DATABASE security_crm_restore_check;

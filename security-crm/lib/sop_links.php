@@ -181,6 +181,77 @@ function sop_link_by_document(PDO $pdo, array $sopIds): array
     return $out;
 }
 
+/**
+ * Links whose document, revision or record no longer exists.
+ *
+ * The foreign keys cannot go stale while the app is running: ON DELETE
+ * RESTRICT stops a cited document being deleted and the delete paths clear a
+ * record's links. A dump restored over a live database is the exception —
+ * mysqldump imports with FOREIGN_KEY_CHECKS=0, so the older copy can drop
+documents and records the surviving links still point at.
+ *
+ * @return array{documents: int, revisions: int, records: int}
+ */
+function sop_links_dangling(PDO $pdo): array
+{
+    $row = $pdo->query("SELECT
+            (SELECT COUNT(*) FROM record_sop_links l
+               LEFT JOIN sops s ON s.id = l.sop_id
+              WHERE s.id IS NULL) AS documents,
+            (SELECT COUNT(*) FROM record_sop_links l
+               LEFT JOIN sop_revisions r ON r.id = l.revision_id
+              WHERE l.revision_id IS NOT NULL AND r.id IS NULL) AS revisions,
+            (SELECT COUNT(*) FROM record_sop_links l
+               LEFT JOIN issues i ON l.record_type = 'issue' AND i.id = l.record_id
+               LEFT JOIN exceptions x ON l.record_type = 'exception' AND x.id = l.record_id
+               LEFT JOIN ot_vulnerabilities o ON l.record_type = 'otv' AND o.id = l.record_id
+              WHERE (l.record_type = 'issue' AND i.id IS NULL)
+                 OR (l.record_type = 'exception' AND x.id IS NULL)
+                 OR (l.record_type = 'otv' AND o.id IS NULL)) AS records")->fetch() ?: [];
+
+    return [
+        'documents' => (int) ($row['documents'] ?? 0),
+        'revisions' => (int) ($row['revisions'] ?? 0),
+        'records'   => (int) ($row['records'] ?? 0),
+    ];
+}
+
+/**
+ * Remove links a restore left pointing at nothing, and unpin a revision that
+ * is gone (the version text copied onto the row stays: it still says which
+ * document version the record was judged against).
+ *
+ * Called on every boot; a clean database costs one SELECT and no writes.
+ *
+ * @return array{documents: int, revisions: int, records: int} what was repaired
+ */
+function sop_links_reconcile(PDO $pdo): array
+{
+    $dangling = sop_links_dangling($pdo);
+    if ($dangling['documents'] + $dangling['revisions'] + $dangling['records'] === 0) {
+        return $dangling;
+    }
+
+    $pdo->exec('DELETE l FROM record_sop_links l
+                  LEFT JOIN sops s ON s.id = l.sop_id
+                 WHERE s.id IS NULL');
+
+    $pdo->exec("DELETE l FROM record_sop_links l
+                  LEFT JOIN issues i ON l.record_type = 'issue' AND i.id = l.record_id
+                  LEFT JOIN exceptions x ON l.record_type = 'exception' AND x.id = l.record_id
+                  LEFT JOIN ot_vulnerabilities o ON l.record_type = 'otv' AND o.id = l.record_id
+                 WHERE (l.record_type = 'issue' AND i.id IS NULL)
+                    OR (l.record_type = 'exception' AND x.id IS NULL)
+                    OR (l.record_type = 'otv' AND o.id IS NULL)");
+
+    $pdo->exec('UPDATE record_sop_links l
+                  LEFT JOIN sop_revisions r ON r.id = l.revision_id
+                   SET l.revision_id = NULL
+                 WHERE l.revision_id IS NOT NULL AND r.id IS NULL');
+
+    return $dangling;
+}
+
 /** How many records cite this document. */
 function sop_link_count(PDO $pdo, int $sopId): int
 {

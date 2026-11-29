@@ -27,12 +27,24 @@ function db(array $cfg): PDO
     $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $pdo->exec("USE `$dbname`");
 
-    if (schema_version($pdo) !== SCHEMA_VERSION) {
+    // Upgrade forward only. A dump restored from a newer release carries a
+    // higher version; stamping it back to this build's number would tell the
+    // next upgrade that its changes were already applied, so leave it alone
+    // and let the start page report the mismatch instead.
+    if (schema_version($pdo) < SCHEMA_VERSION) {
         migrate($pdo);
         set_schema_version($pdo, SCHEMA_VERSION);
     }
 
     seedIfEmpty($pdo);
+
+    // A dump restored over a live database imports with FOREIGN_KEY_CHECKS=0,
+    // so ON DELETE RESTRICT never fired and record_sop_links can point at
+    // documents or records the restored copy does not have. One probe per boot,
+    // which writes only when something is actually dangling.
+    if (function_exists('sop_links_reconcile')) {
+        sop_links_reconcile($pdo);
+    }
 
     return $pdo;
 }
