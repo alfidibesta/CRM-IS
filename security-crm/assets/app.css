@@ -923,6 +923,14 @@ ul, ol { padding: 0; list-style: none; }
   --card: #ffffff;
   --row-alt: #fcfcfd;
   --hover: #f7f8fb;
+  --red-soft: #fdecec;
+  --blue-soft: #e9f0fe;
+  --orange-soft: #fff0e4;
+  --green-soft: #e7f6ee;
+  --red-ink: #a3282c;
+  --blue-ink: #24509f;
+  --orange-ink: #ad4a05;
+  --green-ink: #12694a;
   --blue: #24509f;
   background: #fff;
   border: 1px solid var(--line);

@@ -320,7 +320,10 @@ function exc_url(array $over): string
 
 <div class="grid grid--two">
   <!-- -------------------------------------------------------- categories -->
-  <details class="card more" data-more>
+  <!-- Both panels stay one click away, but Detailed must not force them open:
+       the category list is administration and the explainer is prose, not the
+       second data layer of the register. -->
+  <details class="card more">
     <summary>Exception categories <span class="more__hint"><?= count($cats) ?> · adjust or add</span></summary>
     <div class="more__body">
     <div class="table-wrap">
@@ -383,7 +386,7 @@ function exc_url(array $over): string
   </details>
 
   <!-- ------------------------------------------------------------- rules -->
-  <details class="card more" data-more>
+  <details class="card more">
     <summary>How this register works <span class="more__hint">periods, renewals, controls</span></summary>
     <div class="more__body">
     <ul class="bullets">

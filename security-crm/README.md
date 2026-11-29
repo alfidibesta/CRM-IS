@@ -481,7 +481,9 @@ tint with light text, so nothing stays a white slab with pale letters on it;
 the document preview keeps its white paper, with its own light ink.
 
 **Simple or detailed.** **Detailed view** in the top bar opens every filter
-cluster, explainer, coverage chart and secondary column at once. **Simple
+cluster, coverage chart, data block and secondary column at once. Prose
+explainers and administration panels are not forced open by it — the EDLP
+category list and its "how this register works" stay one click away. **Simple
 view** — the default — shows only the layer a page needs to do its work, and
 each second layer opens with one click on its own block. The choice is
 remembered per browser and hides no feature: a closed block still submits its
