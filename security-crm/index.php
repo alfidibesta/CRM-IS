@@ -511,6 +511,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'add_suspect':
             $id = (int) ($_POST['issue_id'] ?? 0);
             $name = trim($_POST['name'] ?? '');
+            // The report may have been closed in another tab: check the parent
+            // row first, so a stale form answers with a sentence the foreign
+            // key would otherwise turn into a 500.
+            $onIssue = $pdo->prepare('SELECT 1 FROM issues WHERE id = ?');
+            $onIssue->execute([$id]);
+            if (!$onIssue->fetchColumn()) {
+                $_SESSION['form_error'] = 'That issue no longer exists, so nothing was added.';
+                back_to('issues');
+            }
             if ($name !== '') {
                 $involvement = in_array($_POST['involvement'] ?? '', ['Primary', 'Accomplice', 'Witness', 'Victim', 'Unknown'], true)
                     ? $_POST['involvement'] : 'Witness';
@@ -550,6 +559,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id   = (int) ($_POST['issue_id'] ?? 0);
             $kind = in_array($_POST['kind'] ?? '', upload_kinds(), true) ? $_POST['kind'] : 'Document';
             $note = clamp($_POST['note'] ?? '', 255);
+            // Same guard as the note and status handlers: never store a file
+            // for an issue that is gone, and never let issue_files' foreign key
+            // answer a stale form with a 500.
+            $onIssue = $pdo->prepare('SELECT 1 FROM issues WHERE id = ?');
+            $onIssue->execute([$id]);
+            if (!$onIssue->fetchColumn()) {
+                flash('That issue no longer exists, so the file was not stored.');
+                back_to('issues');
+            }
             // One submit carries a whole selection: every file is validated,
             // stored, recorded and listed on its own, so one rejected file does
             // not throw away the rest of the batch.
@@ -1174,6 +1192,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if (clamp($_POST['name'] ?? '', 160) === '') {
                 $_SESSION['form_error'] = 'A template name is required.';
+                back_to('templates');
+            }
+            // The code is unique in the table, so say so here rather than let
+            // the index turn a mistyped code into a 500.
+            $tplTaken = $pdo->prepare('SELECT 1 FROM templates WHERE code = ?');
+            $tplTaken->execute([$code]);
+            if ($tplTaken->fetchColumn()) {
+                $_SESSION['form_error'] = "A template with code {$code} already exists; give this one another code.";
                 back_to('templates');
             }
             $pdo->prepare('INSERT INTO templates (code,name,category,version,owner,description,body) VALUES (?,?,?,?,?,?,?)')

@@ -278,14 +278,22 @@ function sop_link_add(PDO $pdo, string $type, int $recordId, int $sopId, string 
         return 'That record no longer exists.';
     }
 
+    // The picker leaves Obsolete documents out, so a crafted post must be
+    // refused here too: a record should not be able to cite a withdrawn
+    // procedure as the one it was handled under.
+    $doc = $pdo->prepare('SELECT status FROM sops WHERE id = ?');
+    $doc->execute([$sopId]);
+    $status = $doc->fetchColumn();
+    if ($status === false) {
+        return 'That document no longer exists.';
+    }
+    if ((string) $status === 'Obsolete') {
+        return 'That document is obsolete, so it cannot be cited on a record.';
+    }
+
     $headId = (int) (sop_revision_head_ids($pdo)[$sopId] ?? 0);
     if ($headId <= 0) {
-        $exists = $pdo->prepare('SELECT id FROM sops WHERE id = ?');
-        $exists->execute([$sopId]);
-
-        return (bool) $exists->fetchColumn()
-            ? 'That document has no recorded revision, so the link cannot be pinned.'
-            : 'That document no longer exists.';
+        return 'That document has no recorded revision, so the link cannot be pinned.';
     }
     $rev = sop_revision_fetch($pdo, $headId);
     if ($rev === null) {

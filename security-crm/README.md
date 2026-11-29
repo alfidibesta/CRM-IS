@@ -54,13 +54,16 @@ above always works.
 ### 4. Let the first request build the database
 
 Nothing to import. On the first page load the app connects as `root` (Laragon's
-default, empty password), creates the `security_crm` database and its **sixteen
+default, empty password), creates the `security_crm` database and its **eighteen
 tables**, then seeds sample data — SOPs, 12 issues, 12 templates, 10 EDLP
 exceptions, 8 OT findings — plus the four demo accounts below. The sign-in page appears once
 that second or two of setup finishes.
 
 Prefer phpMyAdmin? Import `schema.sql` first; the app still seeds any table that
-is empty.
+is empty. The file names its database — `CREATE DATABASE … security_crm` then
+`USE security_crm` on lines 8–9 — and it always writes into that one, whichever
+database the client was connected to, so change those two lines before importing
+it anywhere else.
 
 ### 5. Sign in
 

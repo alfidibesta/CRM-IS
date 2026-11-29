@@ -42,6 +42,7 @@ CREATE TABLE `audit_log` (
   KEY `idx_audit_created` (`created_at`),
   KEY `idx_audit_actor` (`actor`),
   KEY `idx_audit_action` (`action`),
+  KEY `idx_audit_action_created` (`action`,`created_at`),
   KEY `idx_audit_entity` (`entity`,`entity_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=98 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -196,6 +197,8 @@ CREATE TABLE `issues` (
   UNIQUE KEY `code` (`code`),
   KEY `idx_issues_status` (`status`),
   KEY `idx_issues_category` (`category`),
+  KEY `idx_issues_sev_status` (`severity`,`status`),
+  KEY `idx_issues_cat_status` (`category`,`status`),
   KEY `idx_issues_due` (`due_at`),
   KEY `idx_issues_reported` (`reported_at`),
   KEY `idx_issues_template` (`report_template_id`)
@@ -264,7 +267,8 @@ CREATE TABLE `sops` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `code` (`code`),
-  KEY `idx_sops_review` (`review_at`)
+  KEY `idx_sops_review` (`review_at`),
+  KEY `idx_sops_type_status` (`type`,`status`)
 ) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `suspects`;
@@ -354,12 +358,17 @@ CREATE TABLE `users` (
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
-/*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */
+/*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
 -- Document control (build 20261124): controlled-document history and policy
--- acknowledgement. The app creates both tables itself; this block is for a
--- manual import of a fresh database.
+-- acknowledgement, plus (20261129) the documents each record cites. The app
+-- creates these tables itself; this block is for a manual import, and it also
+-- works over a database that already has them: the link table is dropped before
+-- the revisions it points at, and foreign-key checks are off for the rebuild.
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `record_sop_links`;
 DROP TABLE IF EXISTS `sop_acknowledgements`;
+DROP TABLE IF EXISTS `sop_revisions`;
 CREATE TABLE `sop_acknowledgements` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `sop_id` int(11) NOT NULL,
@@ -375,7 +384,6 @@ CREATE TABLE `sop_acknowledgements` (
   CONSTRAINT `fk_sopack_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `sop_revisions`;
 CREATE TABLE `sop_revisions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `sop_id` int(11) NOT NULL,
@@ -398,9 +406,7 @@ CREATE TABLE `sop_revisions` (
   UNIQUE KEY `uniq_sop_revision` (`sop_id`,`revision_no`),
   CONSTRAINT `fk_soprev_sop` FOREIGN KEY (`sop_id`) REFERENCES `sops` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-;
 
-DROP TABLE IF EXISTS `record_sop_links`;
 CREATE TABLE `record_sop_links` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `record_type` enum('issue','exception','otv') NOT NULL,
@@ -418,5 +424,6 @@ CREATE TABLE `record_sop_links` (
   CONSTRAINT `fk_link_sop` FOREIGN KEY (`sop_id`) REFERENCES `sops` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_link_rev` FOREIGN KEY (`revision_id`) REFERENCES `sop_revisions` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET FOREIGN_KEY_CHECKS = 1;
 ;
 
