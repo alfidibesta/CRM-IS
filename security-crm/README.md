@@ -476,6 +476,9 @@ findings whose PC risk is not managed.
 spacing. Both choices are stored in the browser (not in the account), are
 applied before the first paint so nothing flashes, and never change layout.
 **Compact** trims padding, table rows and gaps; **Dim** is the dark palette.
+Every tone — chip, badge, tag, risk score, table header — swaps to a dark
+tint with light text, so nothing stays a white slab with pale letters on it;
+the document preview keeps its white paper, with its own light ink.
 
 **Simple or detailed.** **Detailed view** in the top bar opens every filter
 cluster, explainer, coverage chart and secondary column at once. **Simple
@@ -483,6 +486,8 @@ view** — the default — shows only the layer a page needs to do its work, and
 each second layer opens with one click on its own block. The choice is
 remembered per browser and hides no feature: a closed block still submits its
 fields, and the filters in force are listed as removable chips above the list.
+A page with no second layer — Workflow, Notifications, System log — does not
+show the toggle at all, because pressing it there would change nothing.
 
 **Collapsible panels.** Detail panels — an issue's report form, the exception
 categories, the log tail — are native `<details>` elements that remember

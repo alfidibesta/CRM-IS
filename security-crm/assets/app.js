@@ -398,6 +398,13 @@
     return root.dataset.detail === 'detailed';
   }
 
+  /* A page with no second layer — no detail block, no secondary column,
+     nothing held back in Simple — has nothing for the toggle to open, so the
+     button is hidden instead of sitting there doing nothing when pressed. */
+  var hasSecondLayer = moreBlocks.length > 0
+    || doc.querySelector('.col-secondary, .hide-simple') !== null;
+  if (detailBtn && !hasSecondLayer) detailBtn.style.display = 'none';
+
   function paintDetail() {
     if (!detailBtn) return;
     detailBtn.textContent = isDetailed() ? 'Simple view' : 'Detailed view';
