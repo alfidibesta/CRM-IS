@@ -47,6 +47,11 @@ foreach ($heat as $h) {
     $byRating[risk_rating((int) $h['likelihood'] * (int) $h['impact'])[0]] += (int) $h['c'];
 }
 
+// Each bar below is a share of the same population it counts: every unresolved
+// issue for the category list, every open issue for the rating split.
+$catOpen  = array_sum(array_map(static fn(array $r): int => (int) $r['open'], $byCategory));
+$riskOpen = array_sum($byRating);
+
 // A review date that has passed is a finding, not a schedule item: the list
 // below shows both, oldest first, so a lapsed policy cannot hide behind the
 // ones that are still coming up.
@@ -120,7 +125,6 @@ $ageBuckets = [
     ['over 90 days', (int) ($ageRow['b4'] ?? 0), 'red'],
 ];
 $ageTotal = array_sum(array_column($ageBuckets, 1));
-$ageMax   = max(1, ...array_column($ageBuckets, 1));
 ?>
 
 <section class="grid grid--stats statbar">
@@ -187,13 +191,13 @@ $ageMax   = max(1, ...array_column($ageBuckets, 1));
     </header>
     <ul class="bars">
       <?php foreach ($byCategory as $row): ?>
+        <?php $pct = $catOpen ? (int) round((int) $row['open'] / $catOpen * 100) : 0; ?>
         <li>
           <div class="bars__row">
             <span class="chip-dot chip-dot--<?= scope_tone($row['category']) ?>"></span>
             <span class="bars__name"><?= e($row['category']) ?></span>
-            <span class="bars__val"><?= (int) $row['open'] ?> open<?= $row['critical'] ? ' · ' . (int) $row['critical'] . ' critical' : '' ?></span>
+            <span class="bars__val"><?= (int) $row['open'] ?> open<?= $catOpen ? ' · ' . $pct . '%' : '' ?><?= $row['critical'] ? ' · ' . (int) $row['critical'] . ' critical' : '' ?></span>
           </div>
-          <?php $pct = $statOpen ? max(4, round($row['open'] / $statOpen * 100)) : 0; ?>
           <div class="bars__track"><span class="bars__fill bars__fill--<?= scope_tone($row['category']) ?>" style="width: <?= $pct ?>%"></span></div>
         </li>
       <?php endforeach; ?>
@@ -214,11 +218,12 @@ $ageMax   = max(1, ...array_column($ageBuckets, 1));
         </header>
         <ul class="ratinglist">
           <?php foreach ($byRating as $name => $n): ?>
+            <?php $rpct = $riskOpen ? (int) round($n / $riskOpen * 100) : 0; ?>
             <li>
               <span class="ratinglist__dot ratinglist__dot--<?= $ratingTone[$name] ?>"></span>
               <span class="ratinglist__name"><?= e($name) ?></span>
-              <span class="ratinglist__bar"><span class="bars__fill bars__fill--<?= $ratingTone[$name] ?>" style="width: <?= $statOpen ? max(4, round($n / max(1, array_sum($byRating)) * 100)) : 0 ?>%"></span></span>
-              <span class="ratinglist__n"><?= $n ?></span>
+              <span class="ratinglist__bar"><span class="bars__fill bars__fill--<?= $ratingTone[$name] ?>" style="width: <?= $rpct ?>%"></span></span>
+              <span class="ratinglist__n"><?= $n ?><?= $riskOpen ? ' · ' . $rpct . '%' : '' ?></span>
             </li>
           <?php endforeach; ?>
         </ul>
@@ -307,7 +312,7 @@ $ageMax   = max(1, ...array_column($ageBuckets, 1));
   <article class="card">
     <header class="card__head">
       <h2>Opened vs closed</h2>
-      <span class="muted">last 6 months</span>
+      <span class="muted">last 6 months · numbers are opened / closed</span>
     </header>
     <?php if ($openedTotal + $closedTotal === 0): ?>
       <p class="muted">No issue was opened or closed in the last six months.</p>
@@ -315,10 +320,18 @@ $ageMax   = max(1, ...array_column($ageBuckets, 1));
       <div class="trend__chart" role="img"
            aria-label="Issues opened and closed per month, last six months">
         <?php foreach ($months as $ym => $m): ?>
+          <?php
+            $hIn  = (int) round($m['in'] / $trendMax * 100);
+            $hOut = (int) round($m['out'] / $trendMax * 100);
+          ?>
           <div class="trend__col" title="<?= e($m['label']) ?>: <?= $m['in'] ?> opened, <?= $m['out'] ?> closed">
+            <span class="trend__nums" aria-hidden="true">
+              <span class="trend__num trend__num--in"><?= $m['in'] ?></span>
+              <span class="trend__num trend__num--out"><?= $m['out'] ?></span>
+            </span>
             <div class="trend__bars">
-              <span class="trend__bar trend__bar--in" style="height: <?= max(3, (int) round($m['in'] / $trendMax * 100)) ?>%"></span>
-              <span class="trend__bar trend__bar--out" style="height: <?= max(3, (int) round($m['out'] / $trendMax * 100)) ?>%"></span>
+              <span class="trend__bar trend__bar--in<?= $m['in'] ? '' : ' trend__bar--zero' ?>" style="height: <?= $hIn ?>%"></span>
+              <span class="trend__bar trend__bar--out<?= $m['out'] ? '' : ' trend__bar--zero' ?>" style="height: <?= $hOut ?>%"></span>
             </div>
             <span class="trend__month"><?= e($m['label']) ?></span>
           </div>
@@ -342,12 +355,13 @@ $ageMax   = max(1, ...array_column($ageBuckets, 1));
     </header>
     <ul class="bars">
       <?php foreach ($ageBuckets as [$label, $n, $tone]): ?>
+        <?php $apct = $ageTotal ? (int) round($n / $ageTotal * 100) : 0; ?>
         <li>
           <div class="bars__row">
             <span class="bars__name"><?= e($label) ?></span>
-            <span class="bars__val"><?= $n ?></span>
+            <span class="bars__val"><?= $n ?><?= $ageTotal ? ' · ' . $apct . '%' : '' ?></span>
           </div>
-          <div class="bars__track"><span class="bars__fill bars__fill--<?= $tone ?>" style="width: <?= $ageTotal ? max(4, (int) round($n / $ageMax * 100)) : 0 ?>%"></span></div>
+          <div class="bars__track"><span class="bars__fill bars__fill--<?= $tone ?>" style="width: <?= $apct ?>%"></span></div>
         </li>
       <?php endforeach; ?>
     </ul>
