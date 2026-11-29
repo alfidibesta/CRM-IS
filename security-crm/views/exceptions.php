@@ -59,6 +59,10 @@ foreach ($all as $e) {
 }
 
 $canManage = can('exception.manage');
+
+// Documents cited by the rows on this page, in one query rather than one per row.
+$docLinks = sop_link_map($pdo, 'exception', array_column($rows, 'id'));
+$sopHeads = sop_revision_head_ids($pdo);
 $canCats   = can('exception.category');
 
 function exc_url(array $over): string
@@ -232,7 +236,7 @@ function exc_url(array $over): string
         [$stateLabel, $stateTone] = exception_state($e);
         $days = exception_days_left($e['period_end'] ?? null);
       ?>
-      <tr class="row <?= $stateLabel === 'Expired' ? 'row--overdue' : '' ?>">
+      <tr id="exc-<?= (int) $e['id'] ?>" class="row <?= $stateLabel === 'Expired' ? 'row--overdue' : '' ?>">
         <td class="num"><?= $i + 1 ?></td>
         <td class="cell-issue">
           <div class="cell-issue__head">
@@ -246,7 +250,8 @@ function exc_url(array $over): string
           <?php endif; ?>
 
           <?php if (trim((string) $e['detail']) !== '' || trim((string) $e['justification']) !== '' || trim((string) $e['control']) !== ''
-                    || !empty($e['renewed_at']) || !empty($e['control_verified_at'])): ?>
+                    || !empty($e['renewed_at']) || !empty($e['control_verified_at'])
+                    || !empty($docLinks[(int) $e['id']])): ?>
             <details class="detail detail--inline">
               <summary class="detail__more">Detail · justification · control</summary>
               <div class="detail__body">
@@ -262,6 +267,10 @@ function exc_url(array $over): string
                   <?php endif; ?>
                   <?php if (trim((string) $e['ref_no']) !== ''): ?>
                     <dt>Reference</dt><dd class="mono"><?= e($e['ref_no']) ?></dd>
+                  <?php endif; ?>
+                  <?php if (!empty($docLinks[(int) $e['id']])): ?>
+                    <dt>Documents</dt>
+                    <dd><?= sop_link_chips($docLinks[(int) $e['id']], $sopHeads) ?></dd>
                   <?php endif; ?>
                   <dt>Approved by</dt><dd><?= e($e['approved_by']) ?: '—' ?></dd>
                   <?php if (!empty($e['renewed_at'])): ?>

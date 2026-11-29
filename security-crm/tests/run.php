@@ -19,6 +19,7 @@ require __DIR__ . '/../lib/audit.php';
 require __DIR__ . '/../lib/notify.php';
 require __DIR__ . '/../lib/auth.php';
 require __DIR__ . '/../lib/sops.php';
+require __DIR__ . '/../lib/sop_links.php';
 require __DIR__ . '/../router.php';   // rules only; the CLI guard stops dispatch
 
 $pass = 0;
@@ -356,6 +357,30 @@ ck('notify without pdo is silent', (static function (): bool {
     notify(1, 'issue_due', 'x');
     return true;
 })(), true);
+
+/* ------------------------------------- record ↔ document links (no database) */
+
+ck('three record types can cite a document', array_keys(sop_link_types()), ['issue', 'exception', 'otv']);
+ck('a known record type is kept', sop_link_type('exception'), 'exception');
+ck('an invented record type is rejected', sop_link_type('suspect'), '');
+ck('linking an issue needs the issue edit permission', sop_link_permission('issue'), 'issue.update');
+ck('linking an exception follows its register permission', sop_link_permission('exception'), 'exception.manage');
+ck('linking a vulnerability follows its register permission', sop_link_permission('otv'), 'ot.manage');
+ck('an invented type has no permission', sop_link_permission('task'), '');
+ck('an issue link opens the report', sop_link_href('issue', 7), '?page=issue&id=7');
+ck('an exception link lands on its row', sop_link_href('exception', 5), '?page=exceptions#exc-5');
+ck('a vulnerability link lands on its row', sop_link_href('otv', 9), '?page=ot#otv-9');
+ck('an invented type falls back to the dashboard', sop_link_href('task', 1), '?page=dashboard');
+
+$pinned = ['sop_id' => 3, 'revision_id' => 12, 'revision_no' => 4, 'version' => '2.1'];
+ck('a pin reads as version and revision', sop_link_pin_label($pinned), 'v2.1 · revision 4');
+ck('a pin without a version still reads', sop_link_pin_label(['revision_no' => 2]), 'revision 2');
+ck('a pin with nothing recorded is blank', sop_link_pin_label([]), '');
+ck('a link is stale once the head moved', sop_link_is_stale($pinned, [3 => 15]), true);
+ck('a link at the head is current', sop_link_is_stale($pinned, [3 => 12]), false);
+ck('an unknown head is not called stale', sop_link_is_stale($pinned, []), false);
+ck('a link with no stored revision is not called stale',
+    sop_link_is_stale(['sop_id' => 3, 'revision_id' => 0], [3 => 15]), false);
 
 /* ------------------------------------------- router ↔ permission wiring */
 

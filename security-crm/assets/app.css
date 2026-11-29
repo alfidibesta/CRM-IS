@@ -1713,3 +1713,14 @@ html.js .panel--create[open] .modal-source { display: block; }
   .trend__bar { width: 9px; }
 }
 
+
+/* ------------------------------------------ related policies & SOPs */
+
+.reflinks { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.reflinks--refs { margin-top: 12px; }
+.reflinks__head { margin: 0 0 7px; font-size: 12.5px; }
+.reflinks__list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.reflink { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12.5px; line-height: 1.5; }
+.reflink .inline-form { margin: 0; }
+.reflinks__add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reflinks__add select { width: auto; min-width: 220px; max-width: 100%; padding: 4px 7px; font-size: 12px; }

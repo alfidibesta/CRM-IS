@@ -2,7 +2,7 @@
 -- Generated from a freshly seeded install. The app also creates and upgrades
 -- every table by itself on the first request, so importing this file is optional.
 --
--- Tables: audit_log, exceptions, exception_categories, issues, issue_events, issue_files, login_attempts, notifications, ot_vulnerabilities, schema_meta, sop_acknowledgements, sop_revisions, sops, suspects, tasks, templates, users
+-- Tables: audit_log, exceptions, exception_categories, issues, issue_events, issue_files, login_attempts, notifications, ot_vulnerabilities, record_sop_links, schema_meta, sop_acknowledgements, sop_revisions, sops, suspects, tasks, templates, users
 -- Demo sign-in: admin / Admin@123 (see README.md for the other roles).
 
 CREATE DATABASE IF NOT EXISTS `security_crm` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -397,6 +397,26 @@ CREATE TABLE `sop_revisions` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_sop_revision` (`sop_id`,`revision_no`),
   CONSTRAINT `fk_soprev_sop` FOREIGN KEY (`sop_id`) REFERENCES `sops` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+;
+
+DROP TABLE IF EXISTS `record_sop_links`;
+CREATE TABLE `record_sop_links` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `record_type` enum('issue','exception','otv') NOT NULL,
+  `record_id` int(11) NOT NULL,
+  `sop_id` int(11) NOT NULL,
+  `revision_id` int(11) DEFAULT NULL,
+  `revision_no` int(11) NOT NULL DEFAULT 0,
+  `version` varchar(10) NOT NULL DEFAULT '',
+  `linked_by` varchar(100) NOT NULL DEFAULT '',
+  `linked_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_record_sop` (`record_type`,`record_id`,`sop_id`),
+  KEY `idx_link_sop` (`sop_id`),
+  KEY `idx_link_revision` (`revision_id`),
+  CONSTRAINT `fk_link_sop` FOREIGN KEY (`sop_id`) REFERENCES `sops` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_link_rev` FOREIGN KEY (`revision_id`) REFERENCES `sop_revisions` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ;
 

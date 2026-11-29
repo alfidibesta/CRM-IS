@@ -112,6 +112,7 @@ $activeUsers = $pdo->query('SELECT id, name FROM users WHERE active = 1 ORDER BY
 $activeIds   = array_map('intval', array_column($activeUsers, 'id'));
 $userNames   = array_column($activeUsers, 'name', 'id');
 $history     = sop_revision_history($pdo, array_column($rows, 'id'));
+$citedBy     = sop_link_by_document($pdo, array_column($rows, 'id'));
 $canAck      = can('sop.acknowledge');
 ?>
 
@@ -339,6 +340,8 @@ $canAck      = can('sop.acknowledge');
                   <p class="footnote">Not yet read: <?= e(implode(', ', array_map(static fn(int $id): string => (string) ($userNames[$id] ?? ('#' . $id)), array_slice($cover['outstanding'], 0, 5)))) ?><?= count($cover['outstanding']) > 5 ? ' and ' . (count($cover['outstanding']) - 5) . ' more' : '' ?>.</p>
                 <?php endif; ?>
               </div>
+
+              <?= sop_link_refs_html($citedBy[$docId] ?? [], $heads) ?>
 
               <?php if ($revs): ?>
                 <details class="panel--sub">

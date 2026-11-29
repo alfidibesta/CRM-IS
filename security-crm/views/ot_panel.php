@@ -135,6 +135,8 @@ $catOther  = $v['category'] !== '' && !isset($cats[$v['category']]);
   </div>
 </form>
 
+<?= sop_link_editor($pdo, 'otv', (int) $v['id'], 'ot') ?>
+
 <form class="inline-form inline-form--danger" method="post" action="index.php"
       data-confirm="Delete <?= e($v['code']) ?> permanently?">
   <?= csrf_field() ?>

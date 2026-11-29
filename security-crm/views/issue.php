@@ -578,6 +578,11 @@ $allTags    = known_tags($pdo);
   </section>
 </div>
 
+<!-- ---------------------------------------- related policies and SOPs -->
+<section class="card">
+  <?= sop_link_editor($pdo, 'issue', $id, 'issue', $id) ?>
+</section>
+
 <section class="card">
   <header class="card__head">
     <h2>6 · Activity log</h2>

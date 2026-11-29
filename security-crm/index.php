@@ -49,6 +49,7 @@ require __DIR__ . '/lib/templates.php';
 require __DIR__ . '/lib/word.php';
 require __DIR__ . '/lib/report.php';
 require __DIR__ . '/lib/sops.php';
+require __DIR__ . '/lib/sop_links.php';
 
 $cfg = require __DIR__ . '/config.php';
 $GLOBALS['secops_config'] = $cfg;   // client_ip() reads trusted_proxies from here
@@ -181,6 +182,11 @@ function action_permission(string $action): ?string
         'update_sop'     => 'sop.manage',
         'delete_sop'     => 'sop.manage',
         'sop_acknowledge' => 'sop.acknowledge',
+        // The baseline is the library; the case then checks the permission that
+        // owns the record type (issue.update / exception.manage / ot.manage).
+        'sop_link_add'    => 'page.sop',
+        'sop_link_remove' => 'page.sop',
+        'sop_link_pin'    => 'page.sop',
         'create_template'=> 'template.edit',
         'update_template'=> 'template.edit',
         'delete_template'=> 'template.edit',
@@ -760,6 +766,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $code = (string) $st->fetchColumn();
             if ($code !== '') {
                 $pdo->prepare('DELETE FROM exceptions WHERE id = ?')->execute([$eid]);
+                // Links are polymorphic, so nothing cascades them: drop them here.
+                $pdo->prepare("DELETE FROM record_sop_links WHERE record_type = 'exception' AND record_id = ?")
+                    ->execute([$eid]);
                 audit('exception.delete', 'exception', $eid, $code, 'Removed from the register');
                 flash("Exception {$code} deleted.");
             }
@@ -831,6 +840,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $code = (string) $st->fetchColumn();
             if ($code !== '') {
                 $pdo->prepare('DELETE FROM ot_vulnerabilities WHERE id = ?')->execute([$oid]);
+                $pdo->prepare("DELETE FROM record_sop_links WHERE record_type = 'otv' AND record_id = ?")
+                    ->execute([$oid]);
                 audit('otv.delete', 'ot_vulnerability', $oid, $code, 'Removed from the OT register');
                 flash("OT finding {$code} deleted.");
             }
@@ -1078,12 +1089,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Thanks — ' . $doc['code'] . ' v' . $doc['version'] . ' is recorded as read.');
             back_to('sop');
 
+        case 'sop_link_add':
+            $linkType = sop_link_type((string) ($_POST['record_type'] ?? ''));
+            $linkRec  = $linkType !== '' ? sop_link_record($pdo, $linkType, (int) ($_POST['record_id'] ?? 0)) : null;
+            if ($linkType === '' || $linkRec === null) {
+                $_SESSION['form_error'] = 'That record could not be identified; nothing was linked.';
+                back_to($back, $backId);
+            }
+            require_permission(sop_link_permission($linkType));
+
+            $linkDoc = (int) ($_POST['sop_id'] ?? 0);
+            $linkErr = sop_link_add($pdo, $linkType, (int) $linkRec['id'], $linkDoc, $u);
+            if ($linkErr !== '') {
+                $_SESSION['form_error'] = $linkErr;
+                back_to($back, $backId);
+            }
+            $dst = $pdo->prepare('SELECT code FROM sops WHERE id = ?');
+            $dst->execute([$linkDoc]);
+            $linkCode = (string) $dst->fetchColumn();
+            audit('sop.link', 'sop', $linkDoc, $linkCode,
+                'Linked to ' . $linkRec['code'] . ' (' . sop_link_types()[$linkType] . ')');
+            flash("Document {$linkCode} linked to {$linkRec['code']}, pinned to its current version.");
+            back_to($back, $backId);
+
+        case 'sop_link_remove':
+            $link = sop_link_fetch($pdo, (int) ($_POST['link_id'] ?? 0));
+            if ($link === null) {
+                $_SESSION['form_error'] = 'That link no longer exists.';
+                back_to($back, $backId);
+            }
+            require_permission(sop_link_permission((string) $link['record_type']));
+            $linkRec = sop_link_record($pdo, (string) $link['record_type'], (int) $link['record_id']);
+            sop_link_remove($pdo, (int) $link['id']);
+            audit('sop.unlink', 'sop', (int) $link['sop_id'], (string) $link['code'],
+                'Unlinked from ' . ($linkRec['code'] ?? ('#' . (int) $link['record_id']))
+                . ' (' . (sop_link_types()[(string) $link['record_type']] ?? '') . ')');
+            flash('Document unlinked; the record no longer cites it.');
+            back_to($back, $backId);
+
+        case 'sop_link_pin':
+            $link = sop_link_fetch($pdo, (int) ($_POST['link_id'] ?? 0));
+            if ($link === null) {
+                $_SESSION['form_error'] = 'That link no longer exists.';
+                back_to($back, $backId);
+            }
+            require_permission(sop_link_permission((string) $link['record_type']));
+            [$pinErr, $pinned] = sop_link_repin($pdo, (int) $link['id']);
+            if ($pinErr !== '') {
+                $_SESSION['form_error'] = $pinErr;
+                back_to($back, $backId);
+            }
+            $headRev = sop_revision_fetch($pdo, (int) sop_revision_head_ids($pdo)[(int) $link['sop_id']]);
+            audit('sop.link.pin', 'sop', (int) $link['sop_id'], (string) $link['code'],
+                'Re-pinned to v' . ($headRev['version'] ?? '?') . ' revision ' . ($headRev['revision_no'] ?? '?')
+                . ' from revision ' . (int) $link['revision_no']);
+            flash('Link moved to the version now in force.');
+            back_to($back, $backId);
+
         case 'delete_sop':
             $sid = (int) ($_POST['sop_id'] ?? 0);
             $st  = $pdo->prepare('SELECT code, title FROM sops WHERE id = ?');
             $st->execute([$sid]);
             $gone = $st->fetch();
             if ($gone) {
+                $citedBy = sop_link_count($pdo, $sid);
+                if ($citedBy > 0) {
+                    $_SESSION['form_error'] = 'Document ' . $gone['code'] . ' is still cited by ' . $citedBy
+                        . ' record' . ($citedBy === 1 ? '' : 's') . '. Unlink it there first, or mark it Obsolete — '
+                        . 'deleting it would silently erase what those records were handled under.';
+                    back_to('sop');
+                }
                 $pdo->prepare('DELETE FROM sops WHERE id = ?')->execute([$sid]);
                 audit('sop.delete', 'sop', $sid, (string) $gone['code'], (string) $gone['title']);
                 flash('Document deleted.');

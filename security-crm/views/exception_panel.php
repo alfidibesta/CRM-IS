@@ -147,6 +147,8 @@ $canRenew = can('exception.renew');
   </div>
 </form>
 
+<?= sop_link_editor($pdo, 'exception', (int) $e['id'], 'exceptions') ?>
+
 <?php if ($canRenew): ?>
 <details class="panel panel--sub">
   <summary class="btn btn--ghost btn--summary btn--sm">Renew the period</summary>

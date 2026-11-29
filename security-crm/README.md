@@ -198,6 +198,12 @@ SetEnv SECOPS_FRAME_ANCESTORS "https://intranet.example.local"
   form. Every save keeps a full **version snapshot** with its reason and author,
   and staff record that they have **read** the current revision, so the library
   doubles as an awareness record.
+- **Documents behind a record** — an issue, an EDLP exception and an OT finding
+  each cite the policies and SOPs they were handled under. A link is **pinned to
+  the revision** that was in force when it was made, so editing a document later
+  does not rewrite what a closed record was judged against; a link whose document
+  has moved on says so and can be re-pinned. The document row answers the other
+  way round, listing the records that cite it.
 - **Workflow board** — five columns, drag and drop with the order saved on drop,
   priority/owner/due date, optional link to an issue.
 - **Issue register and report** — category, severity, tags, search and quick
@@ -286,6 +292,22 @@ in, and every save lands in the audit trail.
 3. Open **Monitoring and management** for status, remediation due date, PC risk
    management, recent contact, owner, CVSS score, control and recommendation.
 4. Press **Vulnerability registration** at the bottom of the form.
+
+### 7b. Cite the documents behind a record
+
+1. Open the record: an issue report, **Edit** on an EDLP row or **Edit** on an OT
+   finding.
+2. In **Related policies & SOPs**, pick a document and press **Link**. The link
+   is pinned to the revision in force at that moment and shows `v2.1 · revision 4`.
+3. **Unlink** removes a citation (analysts and above, on the record they may
+   edit). When the document is later edited the link reads *the document has
+   moved on* and **Pin to the current version** moves it forward; the move is in
+   the audit trail.
+4. The library shows the reverse: open a document row and **Cited by** lists the
+   issues, exceptions and findings, each linking back to the record.
+
+A document that is still cited cannot be deleted — mark it **Obsolete** instead,
+so the records keep the document they were handled under.
 
 ### 8. Add a user (administrator only)
 
@@ -565,6 +587,7 @@ lib/templates.php     template markup -> HTML blocks
 lib/word.php         OOXML (.docx) writer + ZIP encoder
 lib/report.php        risk scoring, report-form binding, issue report .docx blocks
 lib/sops.php          document control: validation, code allocation, revisions, acknowledgement
+lib/sop_links.php     record ↔ document links: revision pinning, cited-by lookups, the panel markup
 views/               header, footer, login and one file per page
 assets/app.css       design tokens + all styling (red / blue / orange accents)
 assets/app.js        drag & drop, delete confirms, dropzone, live risk score

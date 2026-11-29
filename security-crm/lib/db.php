@@ -13,7 +13,7 @@ declare(strict_types=1);
  * Bump when the DDL below or the upgrade path changes: migrate() then runs
  * once on the next request instead of on every single one.
  */
-const SCHEMA_VERSION = 20261128;
+const SCHEMA_VERSION = 20261129;
 
 function db(array $cfg): PDO
 {
@@ -101,6 +101,23 @@ CREATE TABLE IF NOT EXISTS sop_revisions (
     changed_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uniq_sop_revision (sop_id, revision_no),
     CONSTRAINT fk_soprev_sop FOREIGN KEY (sop_id) REFERENCES sops (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS record_sop_links (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    record_type ENUM('issue','exception','otv') NOT NULL,
+    record_id   INT NOT NULL,
+    sop_id      INT NOT NULL,
+    revision_id INT NULL,
+    revision_no INT NOT NULL DEFAULT 0,
+    version     VARCHAR(10) NOT NULL DEFAULT '',
+    linked_by   VARCHAR(100) NOT NULL DEFAULT '',
+    linked_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_record_sop (record_type, record_id, sop_id),
+    INDEX idx_link_sop (sop_id),
+    INDEX idx_link_revision (revision_id),
+    CONSTRAINT fk_link_sop FOREIGN KEY (sop_id) REFERENCES sops (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_link_rev FOREIGN KEY (revision_id) REFERENCES sop_revisions (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS issues (

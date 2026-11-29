@@ -97,6 +97,10 @@ foreach (array_keys($catCnt) as $c) {
 
 $canManage = can('ot.manage');
 
+// Documents cited by the findings on this page, in one query rather than one per row.
+$docLinks = sop_link_map($pdo, 'otv', array_column($rows, 'id'));
+$sopHeads = sop_revision_head_ids($pdo);
+
 function ot_url(array $over): string
 {
     $base = [
@@ -339,7 +343,7 @@ function ot_url(array $over): string
         [$stateLabel, $stateTone] = ot_state($v);
         $days = ot_days_left($v['due_at'] ?? null);
       ?>
-      <tr class="row <?= $stateLabel === 'Overdue' ? 'row--overdue' : '' ?>">
+      <tr id="otv-<?= (int) $v['id'] ?>" class="row <?= $stateLabel === 'Overdue' ? 'row--overdue' : '' ?>">
         <td class="nowrap">
           <span class="period ot-date"><?= fmt_date($v['identified_at']) ?></span>
           <span class="muted mono cell-sub"><?= e($v['code']) ?></span>
@@ -348,7 +352,8 @@ function ot_url(array $over): string
         <td class="cell-issue">
           <span class="tag tag--<?= e(ot_category_tone((string) $v['category'])) ?>"><?= e($v['category']) ?: '—' ?></span>
 
-          <?php if (trim((string) $v['detail']) !== '' || trim((string) $v['risk_control']) !== '' || trim((string) $v['recommendation']) !== ''): ?>
+          <?php if (trim((string) $v['detail']) !== '' || trim((string) $v['risk_control']) !== '' || trim((string) $v['recommendation']) !== ''
+                    || !empty($docLinks[(int) $v['id']])): ?>
             <details class="detail detail--inline">
               <summary class="detail__more">Remarks · control · recommendation</summary>
               <div class="detail__body">
@@ -361,6 +366,10 @@ function ot_url(array $over): string
                   <?php endif; ?>
                   <?php if (trim((string) $v['recommendation']) !== ''): ?>
                     <dt>Recommendation</dt><dd class="preline"><?= e($v['recommendation']) ?></dd>
+                  <?php endif; ?>
+                  <?php if (!empty($docLinks[(int) $v['id']])): ?>
+                    <dt>Documents</dt>
+                    <dd><?= sop_link_chips($docLinks[(int) $v['id']], $sopHeads) ?></dd>
                   <?php endif; ?>
                   <dt>PC risk management</dt><dd><?= e($v['pc_risk_management']) ?></dd>
                   <?php if ($v['cvss_score'] !== null): ?>
