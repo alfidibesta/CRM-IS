@@ -10,6 +10,33 @@ $stt = $_GET['st'] ?? '';
 $q   = trim($_GET['q'] ?? '');
 $tag = trim($_GET['tag'] ?? '');
 
+/** A filter day, accepted only when it is a real YYYY-MM-DD date. */
+function issue_day(string $v): string
+{
+    $v = trim($v);
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) {
+        return '';
+    }
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $v : '';
+}
+
+// The dashboard's month columns and age bands link here, so the register can
+// answer "what was reported between these two days" without an export.
+$from = issue_day((string) ($_GET['from'] ?? ''));
+$to   = issue_day((string) ($_GET['to'] ?? ''));
+if ($from !== '' && $to !== '' && $from > $to) { [$from, $to] = [$to, $from]; }
+
+// "open" is the dashboard headline (Open + In Progress); "unresolved" is every
+// issue still on the register (Contained included). Both are whitelisted here,
+// so a hand-edited query string cannot reach the SQL.
+$state = in_array($_GET['state'] ?? '', ['open', 'unresolved'], true) ? (string) $_GET['state'] : '';
+
+// Risk bands match risk_rating() in lib/report.php, applied to risk_score,
+// which is stored as likelihood x impact.
+$rating = in_array($_GET['rating'] ?? '', ['Low', 'Moderate', 'High', 'Critical'], true)
+    ? (string) $_GET['rating'] : '';
+$ratingBands = ['Low' => [1, 4], 'Moderate' => [5, 9], 'High' => [10, 15], 'Critical' => [16, 25]];
+
 $where = [];
 $args  = [];
 if (in_array($cat, ['Physical Security', 'IT Security', 'Strain Security'], true)) { $where[] = 'category = ?'; $args[] = $cat; }
@@ -17,6 +44,14 @@ if (in_array($sev, ['Critical', 'High', 'Medium', 'Low'], true))                
 if (in_array($stt, ['Open', 'In Progress', 'Contained', 'Resolved'], true))       { $where[] = 'status = ?';   $args[] = $stt; }
 if ($q !== '') { $where[] = '(title LIKE ? OR code LIKE ? OR owner LIKE ? OR location LIKE ? OR department LIKE ? OR asset LIKE ? OR tags LIKE ?)'; array_push($args, "%$q%", "%$q%", "%$q%", "%$q%", "%$q%", "%$q%", "%$q%"); }
 if ($tag !== '') { $where[] = 'tags LIKE ?'; $args[] = '%' . $tag . '%'; }
+if ($from !== '') { $where[] = 'COALESCE(reported_at, DATE(created_at)) >= ?'; $args[] = $from; }
+if ($to   !== '') { $where[] = 'COALESCE(reported_at, DATE(created_at)) <= ?'; $args[] = $to; }
+if ($state === 'open')       { $where[] = "status IN ('Open','In Progress')"; }
+if ($state === 'unresolved') { $where[] = "status <> 'Resolved'"; }
+if ($rating !== '') {
+    $where[] = 'risk_score BETWEEN ? AND ?';
+    array_push($args, $ratingBands[$rating][0], $ratingBands[$rating][1]);
+}
 $join = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
 // One page of the register at a time: at a few thousand issues the old
@@ -42,7 +77,10 @@ $rows = $st->fetchAll();
 
 function issue_url(array $over): string
 {
-    $base = ['page' => 'issues', 'cat' => $_GET['cat'] ?? '', 'sev' => $_GET['sev'] ?? '', 'st' => $_GET['st'] ?? '', 'q' => trim($_GET['q'] ?? ''), 'tag' => $_GET['tag'] ?? '', 'p' => (string) max(1, (int) ($_GET['p'] ?? 1))];
+    global $from, $to, $state, $rating;
+    $base = ['page' => 'issues', 'cat' => $_GET['cat'] ?? '', 'sev' => $_GET['sev'] ?? '', 'st' => $_GET['st'] ?? '', 'q' => trim($_GET['q'] ?? ''), 'tag' => $_GET['tag'] ?? '',
+             'from' => $from, 'to' => $to, 'state' => $state, 'rating' => $rating,
+             'p' => (string) max(1, (int) ($_GET['p'] ?? 1))];
     return '?' . http_build_query(array_merge($base, $over));
 }
 
@@ -170,6 +208,9 @@ $canExport = can('issue.export');
 <div class="toolbar toolbar--filters">
   <form class="search" method="get" action="index.php">
     <input type="hidden" name="page" value="issues">
+    <?php foreach (['cat' => $cat, 'sev' => $sev, 'st' => $stt, 'tag' => $tag, 'from' => $from, 'to' => $to, 'state' => $state, 'rating' => $rating] as $k => $v): ?>
+      <?php if ($v !== ''): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endif; ?>
+    <?php endforeach; ?>
     <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search code, title, owner, asset…">
     <button type="submit" class="btn btn--ghost">Search</button>
   </form>
@@ -203,6 +244,19 @@ $canExport = can('issue.export');
       <?php endforeach; ?>
     </div>
 
+    <form class="daterange" method="get" action="index.php">
+      <input type="hidden" name="page" value="issues">
+      <?php foreach (['cat' => $cat, 'sev' => $sev, 'st' => $stt, 'tag' => $tag, 'q' => $q, 'state' => $state, 'rating' => $rating] as $k => $v): ?>
+        <?php if ($v !== ''): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($v) ?>"><?php endif; ?>
+      <?php endforeach; ?>
+      <label class="field"><span>Reported from</span><input type="date" name="from" value="<?= e($from) ?>"></label>
+      <label class="field"><span>Reported to</span><input type="date" name="to" value="<?= e($to) ?>"></label>
+      <button class="btn btn--ghost btn--sm" type="submit">Apply dates</button>
+      <?php if ($from !== '' || $to !== ''): ?>
+        <a class="link" href="<?= e(issue_url(['from' => '', 'to' => ''])) ?>">Clear dates</a>
+      <?php endif; ?>
+    </form>
+
     <?php if ($allTags): ?>
     <div class="chips chips--filter">
       <span class="chips__label">Tags</span>
@@ -223,10 +277,11 @@ $canExport = can('issue.export');
   <?php endif; ?>
 </div>
 
-<?php if ($cat !== '' || $sev !== '' || $stt !== '' || $tag !== '' || $q !== ''): ?>
+<?php $stateLabel = $state === 'open' ? 'Open + In Progress' : ($state === 'unresolved' ? 'Unresolved' : ''); ?>
+<?php if ($cat !== '' || $sev !== '' || $stt !== '' || $tag !== '' || $q !== '' || $from !== '' || $to !== '' || $stateLabel !== '' || $rating !== ''): ?>
 <p class="activefilters">
   <span class="activefilters__label">Showing</span>
-  <?php foreach ([['cat', 'Category', $cat], ['sev', 'Severity', $sev], ['st', 'Status', $stt]] as [$key, $label, $value]): ?>
+  <?php foreach ([['cat', 'Category', $cat], ['sev', 'Severity', $sev], ['st', 'Status', $stt], ['state', 'Only', $stateLabel], ['rating', 'Risk', $rating], ['from', 'Reported from', $from], ['to', 'Reported to', $to]] as [$key, $label, $value]): ?>
     <?php if ($value === '') continue; ?>
     <a class="chip is-on" href="<?= e(issue_url([$key => ''])) ?>" title="Remove this filter"><?= e($label) ?>: <?= e($value) ?> <span aria-hidden="true">×</span></a>
   <?php endforeach; ?>

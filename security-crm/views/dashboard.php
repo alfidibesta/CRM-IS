@@ -125,19 +125,30 @@ $ageBuckets = [
     ['over 90 days', (int) ($ageRow['b4'] ?? 0), 'red'],
 ];
 $ageTotal = array_sum(array_column($ageBuckets, 1));
+
+// Bands map onto the register's reported-date filter, so each bar lands on the
+// rows it counted. A band with no lower bound (over 90 days) sends only `to`.
+$ageRanges = [
+    '0–7 days'     => ['from' => date('Y-m-d', strtotime('-7 days')),  'to' => ''],
+    '8–30 days'    => ['from' => date('Y-m-d', strtotime('-30 days')), 'to' => date('Y-m-d', strtotime('-8 days'))],
+    '31–90 days'   => ['from' => date('Y-m-d', strtotime('-90 days')), 'to' => date('Y-m-d', strtotime('-31 days'))],
+    'over 90 days' => ['from' => '', 'to' => date('Y-m-d', strtotime('-91 days'))],
+];
 ?>
 
 <section class="grid grid--stats statbar">
-  <article class="card stat stat--blue">
+  <a class="card stat stat--blue stat--link" href="?page=sop&amp;status=Active"
+     title="Open the library filtered to Active documents">
     <p class="stat__label">Active documents</p>
     <p class="stat__value"><?= $statSops ?></p>
     <p class="stat__hint"><?= $statReview ?> in review<?= $statReviewOver ? ' · ' . $statReviewOver . ' overdue for review' : '' ?></p>
-  </article>
-  <article class="card stat stat--red">
+  </a>
+  <a class="card stat stat--red stat--link" href="?page=issues&amp;state=open"
+     title="Open the register filtered to Open and In Progress issues">
     <p class="stat__label">Open issues</p>
     <p class="stat__value"><?= $statOpen ?></p>
     <p class="stat__hint"><?= $statCrit ?> critical · <?= $statOver ?> overdue</p>
-  </article>
+  </a>
   <article class="card stat stat--orange">
     <p class="stat__label">Tasks in flight</p>
     <p class="stat__value"><?= (int) ($load['in_progress'] ?? 0) ?></p>
@@ -193,12 +204,15 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
       <?php foreach ($byCategory as $row): ?>
         <?php $pct = $catOpen ? (int) round((int) $row['open'] / $catOpen * 100) : 0; ?>
         <li>
-          <div class="bars__row">
-            <span class="chip-dot chip-dot--<?= scope_tone($row['category']) ?>"></span>
-            <span class="bars__name"><?= e($row['category']) ?></span>
-            <span class="bars__val"><?= (int) $row['open'] ?> open<?= $catOpen ? ' · ' . $pct . '%' : '' ?><?= $row['critical'] ? ' · ' . (int) $row['critical'] . ' critical' : '' ?></span>
-          </div>
-          <div class="bars__track"><span class="bars__fill bars__fill--<?= scope_tone($row['category']) ?>" style="width: <?= $pct ?>%"></span></div>
+          <a class="bars__link" href="?page=issues&amp;cat=<?= urlencode($row['category']) ?>&amp;state=unresolved"
+             title="Open the register filtered to unresolved <?= e($row['category']) ?> issues">
+            <div class="bars__row">
+              <span class="chip-dot chip-dot--<?= scope_tone($row['category']) ?>"></span>
+              <span class="bars__name"><?= e($row['category']) ?></span>
+              <span class="bars__val"><?= (int) $row['open'] ?> open<?= $catOpen ? ' · ' . $pct . '%' : '' ?><?= $row['critical'] ? ' · ' . (int) $row['critical'] . ' critical' : '' ?></span>
+            </div>
+            <div class="bars__track"><span class="bars__fill bars__fill--<?= scope_tone($row['category']) ?>" style="width: <?= $pct ?>%"></span></div>
+          </a>
         </li>
       <?php endforeach; ?>
     </ul>
@@ -208,7 +222,8 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
       <div class="more__body">
         <div class="chips">
           <?php foreach (['Open', 'In Progress', 'Contained', 'Resolved'] as $s): ?>
-            <span class="chip chip--<?= status_tone($s) ?>"><?= e($s) ?> <b><?= (int) ($byStatus[$s] ?? 0) ?></b></span>
+            <a class="chip chip--<?= status_tone($s) ?>" href="?page=issues&amp;st=<?= urlencode($s) ?>"
+               title="Open the register filtered to <?= e($s) ?> issues"><?= e($s) ?> <b><?= (int) ($byStatus[$s] ?? 0) ?></b></a>
           <?php endforeach; ?>
         </div>
 
@@ -220,10 +235,13 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
           <?php foreach ($byRating as $name => $n): ?>
             <?php $rpct = $riskOpen ? (int) round($n / $riskOpen * 100) : 0; ?>
             <li>
-              <span class="ratinglist__dot ratinglist__dot--<?= $ratingTone[$name] ?>"></span>
-              <span class="ratinglist__name"><?= e($name) ?></span>
-              <span class="ratinglist__bar"><span class="bars__fill bars__fill--<?= $ratingTone[$name] ?>" style="width: <?= $rpct ?>%"></span></span>
-              <span class="ratinglist__n"><?= $n ?><?= $riskOpen ? ' · ' . $rpct . '%' : '' ?></span>
+              <a class="ratinglist__link" href="?page=issues&amp;state=unresolved&amp;rating=<?= urlencode($name) ?>"
+                 title="Open the register filtered to unresolved <?= e($name) ?> risk issues">
+                <span class="ratinglist__dot ratinglist__dot--<?= $ratingTone[$name] ?>"></span>
+                <span class="ratinglist__name"><?= e($name) ?></span>
+                <span class="ratinglist__bar"><span class="bars__fill bars__fill--<?= $ratingTone[$name] ?>" style="width: <?= $rpct ?>%"></span></span>
+                <span class="ratinglist__n"><?= $n ?><?= $riskOpen ? ' · ' . $rpct . '%' : '' ?></span>
+              </a>
             </li>
           <?php endforeach; ?>
         </ul>
@@ -317,14 +335,17 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
     <?php if ($openedTotal + $closedTotal === 0): ?>
       <p class="muted">No issue was opened or closed in the last six months.</p>
     <?php else: ?>
-      <div class="trend__chart" role="img"
-           aria-label="Issues opened and closed per month, last six months">
+            <div class="trend__chart">
         <?php foreach ($months as $ym => $m): ?>
           <?php
             $hIn  = (int) round($m['in'] / $trendMax * 100);
             $hOut = (int) round($m['out'] / $trendMax * 100);
+            $mFrom = $ym . '-01';
+            $mTo   = date('Y-m-t', strtotime($mFrom));
           ?>
-          <div class="trend__col" title="<?= e($m['label']) ?>: <?= $m['in'] ?> opened, <?= $m['out'] ?> closed">
+          <a class="trend__col" href="?page=issues&amp;from=<?= $mFrom ?>&amp;to=<?= $mTo ?>"
+             title="<?= e($m['label']) ?>: <?= $m['in'] ?> opened, <?= $m['out'] ?> closed"
+             aria-label="<?= e($m['label']) ?>: <?= $m['in'] ?> opened, <?= $m['out'] ?> closed — open the issues reported that month">
             <span class="trend__nums" aria-hidden="true">
               <span class="trend__num trend__num--in"><?= $m['in'] ?></span>
               <span class="trend__num trend__num--out"><?= $m['out'] ?></span>
@@ -334,7 +355,7 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
               <span class="trend__bar trend__bar--out<?= $m['out'] ? '' : ' trend__bar--zero' ?>" style="height: <?= $hOut ?>%"></span>
             </div>
             <span class="trend__month"><?= e($m['label']) ?></span>
-          </div>
+          </a>
         <?php endforeach; ?>
       </div>
       <p class="trend__legend">
@@ -355,13 +376,21 @@ $ageTotal = array_sum(array_column($ageBuckets, 1));
     </header>
     <ul class="bars">
       <?php foreach ($ageBuckets as [$label, $n, $tone]): ?>
-        <?php $apct = $ageTotal ? (int) round($n / $ageTotal * 100) : 0; ?>
+        <?php
+          $apct  = $ageTotal ? (int) round($n / $ageTotal * 100) : 0;
+          $range = ['page' => 'issues', 'state' => 'unresolved'];
+          if ($ageRanges[$label]['from'] !== '') $range['from'] = $ageRanges[$label]['from'];
+          if ($ageRanges[$label]['to'] !== '') $range['to'] = $ageRanges[$label]['to'];
+        ?>
         <li>
-          <div class="bars__row">
-            <span class="bars__name"><?= e($label) ?></span>
-            <span class="bars__val"><?= $n ?><?= $ageTotal ? ' · ' . $apct . '%' : '' ?></span>
-          </div>
-          <div class="bars__track"><span class="bars__fill bars__fill--<?= $tone ?>" style="width: <?= $apct ?>%"></span></div>
+          <a class="bars__link" href="?<?= e(http_build_query($range)) ?>"
+             title="Open the unresolved issues reported <?= e($label) ?> ago">
+            <div class="bars__row">
+              <span class="bars__name"><?= e($label) ?></span>
+              <span class="bars__val"><?= $n ?><?= $ageTotal ? ' · ' . $apct . '%' : '' ?></span>
+            </div>
+            <div class="bars__track"><span class="bars__fill bars__fill--<?= $tone ?>" style="width: <?= $apct ?>%"></span></div>
+          </a>
         </li>
       <?php endforeach; ?>
     </ul>

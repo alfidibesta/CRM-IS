@@ -241,6 +241,11 @@ ul, ol { padding: 0; list-style: none; }
 .stat__value { font-size: 26px; font-weight: 700; letter-spacing: -.03em; margin-top: 3px; line-height: 1.1; }
 .stat__hint { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
 
+/* A stat card that opens the filtered register. */
+a.stat--link { display: block; transition: border-color .15s ease; }
+a.stat--link:hover, a.stat--link:focus-visible { border-color: var(--ink-3); }
+a.stat--link:hover .stat__label { text-decoration: underline; }
+
 /* --------------------------------------------------------------- bars */
 
 .bars { display: flex; flex-direction: column; gap: 10px; }
@@ -254,8 +259,18 @@ ul, ol { padding: 0; list-style: none; }
 .bars__fill--orange { background: var(--orange); }
 .bars__fill--green { background: var(--green); }
 
+/* A bar row can be a link into the filtered register: keep the text colour and
+   cue the affordance on hover/focus instead of painting a block of link blue. */
+.bars__link, .ratinglist__link, a.trend__col { color: inherit; text-decoration: none; }
+.bars__link { display: block; border-radius: 6px; }
+.bars__link:hover .bars__name, .bars__link:focus-visible .bars__name,
+.ratinglist__link:hover .ratinglist__name, .ratinglist__link:focus-visible .ratinglist__name,
+a.trend__col:hover .trend__month, a.trend__col:focus-visible .trend__month { text-decoration: underline; }
+.bars__link:hover .bars__track, .ratinglist__link:hover .ratinglist__bar { background: var(--line); }
+
 .ratinglist { display: flex; flex-direction: column; gap: 7px; margin-top: 4px; }
 .ratinglist li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.ratinglist__link { display: flex; align-items: center; gap: 8px; flex: 1; border-radius: 6px; }
 .ratinglist__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ink-3); }
 .ratinglist__dot--red { background: var(--red); }
 .ratinglist__dot--blue { background: var(--blue); }
@@ -1489,6 +1504,12 @@ html[data-density="compact"] .table td { padding: 5px 8px; }
 .filters > summary:hover { color: var(--ink); }
 .filters[open] > summary { border-bottom: 1px solid var(--line-2); }
 .filters__body { display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 12px; }
+
+/* Report-date range on the issue register: two native date inputs, no script. */
+.daterange { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.daterange .field { min-width: 148px; }
+.daterange .field span { font-size: 11px; }
+.daterange .link { align-self: center; }
 
 /* The second layer: hidden in Simple until its block is opened, and always
    present in Detailed and in the printed/exported markup. */
